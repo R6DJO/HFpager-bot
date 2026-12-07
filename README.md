@@ -16,7 +16,7 @@ owm_api_key = 'АПИ_КЕЙ_ОВМ'
 callsign = 'ПОЗЫВНОЙ_ШЛЮЗА'
 log_level = 'DEBUG'
 system = 'LINUX' # ANDROID | LINUX
-hfpager_path = 'ГДЕ_ЛЕЖИТ_КВПЕЙДЖЕР'
+hfpager_path = 'ГДЕ_ЛЕЖИТ_КВПЕЙДЖЕР' # можно '$HOME/' или '~/...' - подставится домашний каталог
 msg_end = 'ЧТО_ДОБАВЛЯЕМ_В_КОНЦЕ_СООБЩЕНИЯ'
 geo_delta = СМЕЩЕНИЕ_КООРДИНАТ
 ```

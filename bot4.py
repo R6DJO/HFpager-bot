@@ -19,6 +19,11 @@ from utils import get_weather, get_speed
 from config import (abonent_id, beacon_chat_id, callsign, chat_id, geo_delta,
                     hfpager_path, log_level, msg_end, my_id, system, token)
 
+# Issue #17: config may write the folder relative to the home directory,
+# as '$HOME/...' or '~/...' - the tilde and $HOME are expanded once here so
+# every use below (os.walk, cd in start.sh, to_send paths) sees a real path.
+hfpager_path = os.path.expandvars(os.path.expanduser(hfpager_path))
+
 
 logging.basicConfig(
     filename='bot.log',
