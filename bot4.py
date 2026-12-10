@@ -87,7 +87,7 @@ def bot_polling():
 
 
 def hfpager_restart():
-    """Function periodicaly restart HFpager.app on Android."""
+    """Function periodically restart HFpager.app on Android."""
     logging.info("HFpager restart thread started")
     start_hfpager()
     while True:
@@ -105,8 +105,6 @@ def hfpager_restart():
                 check=False,
                 timeout=10,
             )
-
-            # sleep(300)
         except subprocess.SubprocessError as ex:
             logging.error("HFpager restart thread: %s", ex)
             logging.debug("Error: %s", ex, exc_info=True)
@@ -360,7 +358,6 @@ def detect_request(msg_full):
         msg_meta = match.groupdict()
         logging.debug(pformat(msg_meta))
         msg_meta["SPEED"] = get_speed(msg_meta["SPEED"])
-        # logging.info(pformat(msg_meta))
 
     # парсим {lat},{lon}: map_link -> web
     match = re.search(

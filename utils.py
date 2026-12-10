@@ -4,7 +4,7 @@ import requests
 
 # Function get_weather: Fetches weather information using the OpenWeatherMap API
 def get_weather(OWM_API_KEY, lat, lon):
-    """Function get weater from OWM servers."""
+    """Function get weather from OWM servers."""
     url = ('http://api.openweathermap.org/data/3.0/onecall?'
            f'lat={lat}&lon={lon}&exclude=minutely,hourly&appid={OWM_API_KEY}'
            '&lang=ru&units=metric')
