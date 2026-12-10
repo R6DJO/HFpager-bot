@@ -1,21 +1,23 @@
 [telegram]
 token = TELEGRAM BOT TOKEN
 chat_id = -0 ;MAIN CHAT ID
-;owner_chat_id = -0 ;OWNET CHAT ID
+;owner_chat_id = -0 ;OWNER CHAT ID
 ;beacon_chat_id = -0 ;BEACON CHAT ID
 
 [system]
 log_level = INFO ;LOG LEVEL DEBUG/INFO...
 os_type = LINUX ;ANDROID/LINUX
-hfpager_path = /usr/local/hfpager/
-;weather_prefix = x ;префикс запроса погоды: x или w ;можно '$HOME/' или '~/...' - подставится домашний каталог
+hfpager_path = /usr/local/hfpager/ ;можно '$HOME/' или '~/...' - подставится домашний каталог
+;weather_prefix = x ;префикс запроса погоды: x или w
 ;run_pager = false
+;hfpgate = false
 ;owm_api_key = TOKEN ;OWM API TOKEN
 
 [hfpager]
 callsign = CALLSIGN
 msg_end = de CALLSIGN
 my_id = 7373
-;abonent_id = 0 ;
+;abonent_id = 0 ;DEFAULT CORRESPONDENT ID
+;geo_delta = 0.0 ;COORDINATES OFFSET
 
 
