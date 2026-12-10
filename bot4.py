@@ -48,6 +48,10 @@ try:
     RUN_PAGER = config.getboolean("system", "run_pager", fallback=False)
     HFPGATE = config.getboolean("system", "hfpgate", fallback=False)
     HFPAGER_PATH = config.get("system", "hfpager_path")
+    # Issue #17: config may write the folder relative to the home directory,
+    # as '$HOME/...' or '~/...' - the tilde and $HOME are expanded once here so
+    # every use below (os.walk, cd in start.sh, to_send paths) sees a real path.
+    HFPAGER_PATH = os.path.expandvars(os.path.expanduser(HFPAGER_PATH))
     LOG_LEVEL = config.get("system", "log_level", fallback="WARNING")
     OWM_API_KEY = config.get("system", "owm_api_key", fallback="NO_OWM_API_TOKEN")
 except configparser.Error as e:
