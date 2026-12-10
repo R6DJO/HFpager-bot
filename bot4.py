@@ -626,13 +626,14 @@ if __name__ == "__main__":
     print("Bot starting...")
     to_radio = Thread(target=bot_polling)
     to_web = Thread(target=hfpager_bot)
+    antisleep = None
     if OS_TYPE == "ANDROID":
         antisleep = Thread(target=hfpager_restart)
     to_radio.start()
     to_web.start()
-    if OS_TYPE == "ANDROID":
+    if antisleep:
         antisleep.start()
     to_radio.join()
     to_web.join()
-    if OS_TYPE == "ANDROID":
+    if antisleep:
         antisleep.join()
