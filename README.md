@@ -16,6 +16,7 @@ chat_id = ИД_ЧАТА
 log_level = INFO ;DEBUG/INFO...
 os_type = LINUX ;ANDROID/LINUX
 hfpager_path = /usr/local/hfpager/ ;можно '$HOME/' или '~/...'
+;weather_prefix = x ;префикс запроса погоды: x или w
 ;run_pager = false
 ;owm_api_key = АПИ_КЕЙ_ОВМ
 

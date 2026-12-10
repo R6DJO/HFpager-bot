@@ -7,7 +7,8 @@ chat_id = -0 ;MAIN CHAT ID
 [system]
 log_level = INFO ;LOG LEVEL DEBUG/INFO...
 os_type = LINUX ;ANDROID/LINUX
-hfpager_path = /usr/local/hfpager/ ;можно '$HOME/' или '~/...' - подставится домашний каталог
+hfpager_path = /usr/local/hfpager/
+;weather_prefix = x ;префикс запроса погоды: x или w ;можно '$HOME/' или '~/...' - подставится домашний каталог
 ;run_pager = false
 ;owm_api_key = TOKEN ;OWM API TOKEN
 

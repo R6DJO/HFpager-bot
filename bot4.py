@@ -54,6 +54,10 @@ try:
     HFPAGER_PATH = os.path.expandvars(os.path.expanduser(HFPAGER_PATH))
     LOG_LEVEL = config.get("system", "log_level", fallback="WARNING")
     OWM_API_KEY = config.get("system", "owm_api_key", fallback="NO_OWM_API_TOKEN")
+    WEATHER_PREFIX = config.get("system", "weather_prefix", fallback="x").lower()
+    if WEATHER_PREFIX not in ("x", "w"):
+        print("ERROR: weather_prefix must be 'x' or 'w' in configfile.")
+        sysexit(1)
 except configparser.Error as e:
     print(f"ERROR: {e} in configfile {args.configfile} or file not exist.")
     sysexit(1)
@@ -374,10 +378,13 @@ def detect_request(msg_full):
         logging.info("HFpager -> MapLink: %s", message)
         bot.send_message(chat_id=CHAT_ID, text=message)
 
-    # парсим =x{lat},{lon}: weather -> hf
+    # парсим ={WEATHER_PREFIX}{lat},{lon}: weather -> hf
+    # (префикс настраивается в config.ini: weather_prefix = x | w)
     if not HFPGATE:
         match = re.match(
-            r"=[xX](?P<LAT>-{0,1}\d{1,2}\.\d{1,8})," r"(?P<LON>-{0,1}\d{1,3}\.\d{1,8})",
+            rf"=[{WEATHER_PREFIX}{WEATHER_PREFIX.upper()}]"
+            r"(?P<LAT>-{0,1}\d{1,2}\.\d{1,8}),"
+            r"(?P<LON>-{0,1}\d{1,3}\.\d{1,8})",
             msg_text,
         )
         if match:
