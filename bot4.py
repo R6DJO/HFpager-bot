@@ -70,7 +70,7 @@ logging.basicConfig(
 
 
 message_dict = {}
-bot_recieve_dict = {}
+sent_msg_ids = {}
 mailbox = {}
 
 
@@ -191,18 +191,18 @@ def send_edit_msg(key, message):
 
     If the same text is already known (received from the radio or sent
     before), edit that Telegram message instead of sending a duplicate.
-    Message ids are tracked in bot_recieve_dict and message_dict.
+    Message ids are tracked in sent_msg_ids and message_dict.
     """
     text = message.split("\n", maxsplit=1)[-1].strip()
 
-    if text in bot_recieve_dict:
+    if text in sent_msg_ids:
         result = bot.edit_message_text(
             chat_id=CHAT_ID,
             text=message,
-            message_id=bot_recieve_dict[text]["message_id"],
+            message_id=sent_msg_ids[text]["message_id"],
         )
-        message_dict[key] = {"message_id": bot_recieve_dict[text]["message_id"]}
-        del bot_recieve_dict[text]
+        message_dict[key] = {"message_id": sent_msg_ids[text]["message_id"]}
+        del sent_msg_ids[text]
 
     elif key in message_dict:
         bot.edit_message_text(
@@ -511,7 +511,7 @@ def parse_bot_to_radio(message):
 
             message = bot.send_message(chat_id=CHAT_ID, text=short_text)
 
-            bot_recieve_dict[msg_meta["TEXT"]] = {"message_id": message.message_id}
+            sent_msg_ids[msg_meta["TEXT"]] = {"message_id": message.message_id}
             mailbox[msg_meta["TO"]] = msg_meta["TEXT"]
 
 
