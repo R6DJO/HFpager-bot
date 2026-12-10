@@ -152,3 +152,7 @@ am
 
 HfPagerForLinux/
 test.py
+*.log
+*.ini
+*.bak
+*.txt
