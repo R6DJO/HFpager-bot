@@ -75,7 +75,7 @@ mailbox = {}
 
 
 def bot_polling():
-    """Function start bot polling."""
+    """Poll Telegram for incoming messages until the bot stops."""
     logging.info("Bot polling is running")
     while True:
         try:
@@ -87,7 +87,7 @@ def bot_polling():
 
 
 def hfpager_restart():
-    """Function periodically restart HFpager.app on Android."""
+    """Keep HFpager.app alive on Android by waking it with an empty intent."""
     logging.info("HFpager restart thread started")
     start_hfpager()
     while True:
@@ -113,15 +113,9 @@ def hfpager_restart():
 
 
 def hfpager_bot():
-    """Function for checking new msg files on the file system.
+    """Watch the pager message directory and forward new files to parse_file().
 
-    This function walks through the directory specified by the OS-specific
-    pager_dir variable, looking for new msg files that have been added since
-    the last iteration. When new files are found, they are opened, read, and
-    parsed by the parse_file function.
-
-    The function runs indefinitely, with a 2-second sleep interval between
-    iterations, unless an exception is raised.
+    Runs forever, polling the directory every 2 seconds.
     """
     if OS_TYPE == "ANDROID":
         pager_dir = (
@@ -170,7 +164,7 @@ def hfpager_bot():
 
 
 def start_hfpager():
-    """Function start HFpager app."""
+    """Start the HFpager app (Android intent, or start.sh on Linux)."""
     if OS_TYPE == "ANDROID":
         subprocess.run(
             "am start --user 0 "
@@ -193,87 +187,44 @@ def start_hfpager():
 
 
 def send_edit_msg(key, message):
-    """Function: send_edit_msg(key, message)
-    -------------------------------------
-    This function is used to send or update a message to a Telegram (TG) chat.
-    It determines whether to send a new message or edit an existing one based
-    on the content of the message and the current state of the bot_recieve_dict
-    and message_dict dictionaries.
+    """Send a message to the chat, or edit an existing one.
 
-    Parameters:
-    key (str): A unique identifier for the message.
-    message (str): The text of the message to be sent or updated.
-
-    Returns:
-    None
-
-    The function performs the following steps:
-    1. Extracts the text from the message by splitting it on newline characters
-    and selecting the last item.
-    2. Checks if the text exists in the bot_recieve_dict.
-    If it does, the function edits the existing message using the message_id
-    associated with the text in bot_recieve_dict.
-    3. If the text is not in bot_recieve_dict but is in message_dict,
-    the function edits the existing message using the message_id associated
-    with the text in message_dict.
-    4. If the text is not in either dictionary, the function sends a new message
-    using the message_id returned by the Telegram bot and stores it in
-    message_dict."""
-    # Split the message by newline character and keep the last part
+    If the same text is already known (received from the radio or sent
+    before), edit that Telegram message instead of sending a duplicate.
+    Message ids are tracked in bot_recieve_dict and message_dict.
+    """
     text = message.split("\n", maxsplit=1)[-1].strip()
 
-    # Check if the text exists in the bot's received dictionary
     if text in bot_recieve_dict:
-        # Edit the message with the given text and update the message_dict
         result = bot.edit_message_text(
             chat_id=CHAT_ID,
             text=message,
             message_id=bot_recieve_dict[text]["message_id"],
         )
         message_dict[key] = {"message_id": bot_recieve_dict[text]["message_id"]}
-        # Remove the text from the bot's received dictionary
         del bot_recieve_dict[text]
 
-    # Check if the key exists in the message_dict
     elif key in message_dict:
-        # Edit the message with the given text and message_id
         bot.edit_message_text(
             chat_id=CHAT_ID, text=message, message_id=message_dict[key]["message_id"]
         )
 
-    # If the text is not in the bot's received dictionary and the key is not in the message_dict
     else:
-        # Send the message with the given text and store the message_id in the message_dict
         result = bot.send_message(chat_id=CHAT_ID, text=message)
         message_dict[key] = {"message_id": result.message_id}
 
 
 def parse_file(dir_filename, text):
-    """
-    Function parse_file: This function parses a file based on the provided directory and filename.
-    It extracts metadata from the filename and logs some information.
+    """Parse an HFpager message file.
 
-    Parameters:
-    dir_filename (str): The full path of the file to be parsed.
-    text (str): The content of the file to be parsed.
-
-    The function performs the following steps:
-    1. Split the dir_filename into dirname and filename.
-    2. Log the dir_filename for debugging purposes.
-    3. Define a regular expression pattern to match the filename structure.
-    4. Search for a match in the dir_filename using the pattern.
-    5. If a match is found, extract the metadata into a dictionary and log it for debugging purposes.
-    6. Extract the current date and time from dirname and filename.
-    7. Shorten the text if necessary.
-    8. Perform various actions based on the filename pattern and send/log messages accordingly.
+    Extracts metadata (date, message type, ids) from the file name and
+    forwards the message to the Telegram chat according to its type
+    (received, acknowledged, intercepted, sent, beacon).
     """
-    # Split dir_filename into dirname and filename
     dirname, filename = dir_filename.split("/")
-
-    # Log the dir_filename for debugging purposes
     logging.debug(dir_filename)
 
-    # Define a regular expression pattern to match the filename structure
+    # HFpager file name structure
     pattern = (
         r"(?P<DT_DATE>[\d-]{10})\.(?P<MSG_TYPE>[\D]{3})/"
         r"(?P<DT_TIME>[\d]{6})-(?P<F1>[\D])(?P<F2>[\D])-"
@@ -283,25 +234,16 @@ def parse_file(dir_filename, text):
         r"(?P<ID_FROM>[\d]{1,5}|~)_(?P<ID_TO>[\d]{1,5}|~)\.TXT"
     )
 
-    # Search for a match in the dir_filename using the pattern
     match_object = re.search(pattern, dir_filename)
-
-    # If a match is found, extract the metadata into a dictionary and log it for debugging purposes
     if match_object:
         msg_meta = match_object.groupdict()
         logging.debug(pformat(msg_meta))
 
-    # Extract the current date and time from dirname and filename
     cur_date = dirname.split(".")[0]
     cur_time = filename.split("-")[0]
-
-    # Create a key for logging
     key = f"{cur_date} {cur_time}"
-
-    # Shorten the text if necessary
     short_text = shorten(text, width=35, placeholder="...")
 
-    # Perform various actions based on the filename pattern and send/log messages accordingly
     if re.match(r"\d{6}-RO-0.+_" + str(MY_ID) + ".TXT", filename):
         logging.info("HFpager private message received: %s", text)
         bot.send_message(chat_id=CHAT_ID, text=text)
@@ -340,13 +282,13 @@ def parse_file(dir_filename, text):
 
 
 def detect_request(msg_full):
-    """Function detect request in radio msg."""
+    """Detect request commands embedded in a radio message."""
     msg_meta = {}
     msg_meta["FROM"], msg_meta["TO"] = 0, 0
-    msg_head, msg_text= msg_full.split("\n", maxsplit=1)
-    msg_head = msg_head.replace(" ","")
-    msg_text=msg_text.strip()
-    # получаем метаданные сообщения
+    msg_head, msg_text = msg_full.split("\n", maxsplit=1)
+    msg_head = msg_head.replace(" ", "")
+    msg_text = msg_text.strip()
+    # Parse message header metadata
     match = re.match(
         r"(?P<FROM>\d{1,5})(?P<CALLSIGN_FROM>.*)\(\d{3}\)>"
         r"(?P<TO>[0-9]{1,5})(?P<CALLSIGN_TO>.*),"
@@ -359,7 +301,7 @@ def detect_request(msg_full):
         logging.debug(pformat(msg_meta))
         msg_meta["SPEED"] = get_speed(msg_meta["SPEED"])
 
-    # парсим {lat},{lon}: map_link -> web
+    # Parse '{lat},{lon}' anywhere in the text -> map link
     match = re.search(
         r"(?P<LAT>-{0,1}\d{1,2}\.\d{1,8})," r"(?P<LON>-{0,1}\d{1,3}\.\d{1,8})", msg_text
     )
@@ -375,8 +317,8 @@ def detect_request(msg_full):
         logging.info("HFpager -> MapLink: %s", message)
         bot.send_message(chat_id=CHAT_ID, text=message)
 
-    # парсим ={WEATHER_PREFIX}{lat},{lon}: weather -> hf
-    # (префикс настраивается в config.ini: weather_prefix = x | w)
+    # Parse '=<x|w>{lat},{lon}' at the start -> weather request
+    # (prefix is set by weather_prefix in config.ini)
     if not HFPGATE:
         match = re.match(
             rf"=[{WEATHER_PREFIX}{WEATHER_PREFIX.upper()}]"
@@ -411,7 +353,7 @@ def detect_request(msg_full):
                 for part in split:
                     pager_transmit(part, msg_meta["FROM"], msg_meta["SPEED"], 0)
 
-    # парсим =[gGtT]: last msg to id -> hf
+    # Parse '=g' or '=t' at the start -> resend last message from the mailbox
     if not HFPGATE:
         match = re.match(r"=[gGtT]", msg_text)
         if match and msg_meta["TO"] == str(MY_ID):
@@ -427,7 +369,7 @@ def detect_request(msg_full):
                 logging.info("No msg to %s in mailbox", msg_meta["FROM"])
                 pager_transmit("No msg", msg_meta["FROM"], msg_meta["SPEED"], 0)
 
-    # парсим /ping:
+    # Parse '/ping' at the start -> send ACK
     match = re.match(r"/ping", msg_text)
     if match:
         text = msg_full.split(":", maxsplit=1)[0].strip()
@@ -440,42 +382,13 @@ def detect_request(msg_full):
         )
 
 
-# Function: pager_transmit(message, abonent_id, speed, resend)
-# ---------------------------------------------------------------
-# This function is used to transmit a pager message via HFpager.
-# The function takes four arguments: message, abonent_id, speed, and resend.
-#
-# Arguments:
-# message (str): The message to be sent.
-# abonent_id (str): The ID of the pager recipient.
-# speed (int): The speed of the message.
-# resend (int): The number of times the message should be resent.
-#
-# The function first shortens the message using the 'shorten' function
-# with a width of 35 characters and a placeholder of "...".
-#
-# The function then logs the action using the 'logging' module,
-# providing the abonent_id, the number of times the message will be resent,
-# and the shortened message.
-#
-# Depending on the OS_TYPE, the function takes different actions:
-#
-# - If the OS_TYPE is 'ANDROID', the function executes a subprocess
-#   that starts an Android intent. The intent sends a text message
-#   containing the original message, with the recipient ID as an
-#   extra, and with the specified speed and number of retries.
-#
-# - If the OS_TYPE is 'LINUX', the function constructs a message
-#   string with the specified parameters and writes it to a file
-#   in the HFPAGER_PATH/data/to_send directory. The file is renamed
-#   with a '.msg' extension, indicating it is ready to be sent.
-#
-# The function waits for 1 second before returning, allowing time
-# for the message to be processed.
-
-
 def pager_transmit(message, abonent_id, speed, resend):
-    """Function send HFpager msg."""
+    """Transmit a pager message via HFpager.
+
+    Android: sends an intent to the HFpager app.
+    Linux: writes a message file to HFPAGER_PATH/data/to_send/ and renames
+    it from new.ms to new.msg so that HFpager picks it up.
+    """
     short_text = shorten(message, width=35, placeholder="...")
     logging.info(
         "HFpager send to ID:%s repeat:%s " "message: %s", abonent_id, resend, short_text
@@ -515,7 +428,7 @@ bot = telebot.TeleBot(TOKEN)
 
 @bot.message_handler(commands=["help", "start"])
 def send_welcome(message):
-    """Function send bot welcome msg."""
+    """Send the welcome/help message."""
     bot.reply_to(
         message,
         f"""Привет, я HFpager Bot.
@@ -532,7 +445,7 @@ def send_welcome(message):
 
 @bot.message_handler(commands=["bat", "battery"])
 def send_bat_status(message):
-    """Function send battery status."""
+    """Send battery status (Termux on Android)."""
     try:
         battery = json.loads(
             subprocess.run(
@@ -563,16 +476,13 @@ def send_bat_status(message):
 
 @bot.message_handler(func=lambda message: True)
 def input_message(message):
-    """Function for msg."""
-    # обрабатываем начинающиеся с > из чата chat_id
+    """Route incoming chat messages to the radio."""
     if message.date > start_time and message.chat.id == CHAT_ID:
         parse_bot_to_radio(message)
 
 
-# This function, parse_bot_to_radio, is responsible for parsing messages in the format: 123>321! text
-# It takes a message object as an argument and returns None, while also processing the message accordingly.
 def parse_bot_to_radio(message):
-    # Compile a regular expression pattern to match the desired message format
+    """Parse a chat message '[FROM>]TO[!] [SPEED=n] TEXT' and send it via HFpager."""
     reg = re.compile(
         "^(?P<FROM>[0-9]{0,5})>(?P<TO>[0-9]{0,5})"
         "(?P<REPEAT>!{0,1})"
@@ -580,43 +490,28 @@ def parse_bot_to_radio(message):
         "(?P<TEXT>[\\s\\S]+)"
     )
 
-    # Attempt to match the message text with the compiled pattern
     match = re.match(reg, message.text)
-
-    # If a match is found, proceed with parsing and processing the message
     if match:
-        # Store the matched groups in a dictionary called msg_meta
         msg_meta = match.groupdict()
-        # Log the msg_meta dictionary for debugging and monitoring purposes
         logging.info(pformat(msg_meta))
 
-        # Check if the FROM value is empty or equal to MY_ID, and set TO if it's empty
+        # Empty or own FROM -> default recipient; add MSG_END suffix to TEXT
         if msg_meta["FROM"] == "" or msg_meta["FROM"] == str(MY_ID):
             msg_meta["TO"] = msg_meta["TO"] or str(ABONENT_ID)
-            # Add the MSG_END suffix to the TEXT value
             msg_meta["TEXT"] = msg_meta["TEXT"].strip() + MSG_END
-            # Set the REPEAT value to 1 if it's empty or 0
             msg_meta["REPEAT"] = 1 if msg_meta["REPEAT"] else 0
-            # Convert the SPEED value to a numeric format
             msg_meta["SPEED"] = get_speed(msg_meta["SPEED"].strip("sS="))
 
-            # Shorten the message text for display purposes
             short_text = shorten(message.text, width=35, placeholder="...")
-            # Log the shortened message text for debugging and monitoring purposes
             logging.info("Bot receive message: %s", short_text)
 
-            # Call the pager_transmit function with the appropriate arguments
             pager_transmit(
                 msg_meta["TEXT"], msg_meta["TO"], msg_meta["SPEED"], msg_meta["REPEAT"]
             )
 
-            # Send a shortened version of the message text back to the user
             message = bot.send_message(chat_id=CHAT_ID, text=short_text)
 
-            # Update the bot_recieve_dict dictionary with the message data
             bot_recieve_dict[msg_meta["TEXT"]] = {"message_id": message.message_id}
-
-            # Update the mailbox dictionary with the new message data
             mailbox[msg_meta["TO"]] = msg_meta["TEXT"]
 
 
